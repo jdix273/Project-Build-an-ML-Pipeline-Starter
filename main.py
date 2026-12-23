@@ -29,7 +29,7 @@ def go(config: DictConfig):
     with tempfile.TemporaryDirectory() as tmp_dir:
 
         if "download" in active_steps:
-            _ = mlflow.run(
+            mlflow.run(
                 f"{config['main']['components_repository']}/get_data",
                 "main",
                 env_manager="conda",
@@ -42,7 +42,7 @@ def go(config: DictConfig):
             )
 
         if "basic_cleaning" in active_steps:
-            _ = mlflow.run(
+            mlflow.run(
                 "src/basic_cleaning",
                 "main",
                 env_manager="conda",
@@ -57,7 +57,7 @@ def go(config: DictConfig):
             )
 
         if "data_check" in active_steps:
-            _ = mlflow.run(
+            mlflow.run(
                 "src/data_check",
                 "main",
                 env_manager="conda",
@@ -71,16 +71,38 @@ def go(config: DictConfig):
             )
 
         if "data_split" in active_steps:
-            # TODO: Complete during the data splitting step.
-            pass
+            mlflow.run(
+                f"{config['main']['components_repository']}/train_val_test_split",
+                "main",
+                env_manager="conda",
+                parameters={
+                    "input": "clean_sample.csv:latest",
+                    "test_size": config["modeling"]["test_size"],
+                    "random_seed": config["modeling"]["random_seed"],
+                    "stratify_by": config["modeling"]["stratify_by"],
+                },
+            )
 
         if "train_random_forest" in active_steps:
-            rf_config = os.path.abspath("rf_config.json")
-            with open(rf_config, "w+") as fp:
+            rf_config = os.path.join(tmp_dir, "rf_config.json")
+
+            with open(rf_config, "w") as fp:
                 json.dump(dict(config["modeling"]["random_forest"].items()), fp)  # DO NOT TOUCH
 
-            # TODO: Pass rf_config to the training step.
-            pass
+            mlflow.run(
+                "src/train_random_forest",
+                "main",
+                env_manager="conda",
+                parameters={
+                    "trainval_artifact": "trainval_data.csv:latest",
+                    "val_size": config["modeling"]["val_size"],
+                    "random_seed": config["modeling"]["random_seed"],
+                    "stratify_by": config["modeling"]["stratify_by"],
+                    "rf_config": rf_config,
+                    "max_tfidf_features": config["modeling"]["max_tfidf_features"],
+                    "output_artifact": "random_forest_export",
+                },
+            )
 
         if "test_regression_model" in active_steps:
             # TODO: Complete during model selection and testing.
