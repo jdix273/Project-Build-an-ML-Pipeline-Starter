@@ -32,7 +32,7 @@ def go(config: DictConfig):
             mlflow.run(
                 f"{config['main']['components_repository']}/get_data",
                 "main",
-                env_manager="conda",
+                env_manager="local",
                 parameters={
                     "sample": config["etl"]["sample"],
                     "artifact_name": "sample.csv",
@@ -45,7 +45,7 @@ def go(config: DictConfig):
             mlflow.run(
                 "src/basic_cleaning",
                 "main",
-                env_manager="conda",
+                env_manager="local",
                 parameters={
                     "input_artifact": "sample.csv:latest",
                     "output_artifact": "clean_sample.csv",
@@ -60,7 +60,7 @@ def go(config: DictConfig):
             mlflow.run(
                 "src/data_check",
                 "main",
-                env_manager="conda",
+                env_manager="local",
                 parameters={
                     "csv": "clean_sample.csv:latest",
                     "ref": "clean_sample.csv:reference",
@@ -74,7 +74,7 @@ def go(config: DictConfig):
             mlflow.run(
                 f"{config['main']['components_repository']}/train_val_test_split",
                 "main",
-                env_manager="conda",
+                env_manager="local",
                 parameters={
                     "input": "clean_sample.csv:latest",
                     "test_size": config["modeling"]["test_size"],
@@ -92,7 +92,7 @@ def go(config: DictConfig):
             mlflow.run(
                 "src/train_random_forest",
                 "main",
-                env_manager="conda",
+                env_manager="local",
                 parameters={
                     "trainval_artifact": "trainval_data.csv:latest",
                     "val_size": config["modeling"]["val_size"],
@@ -108,7 +108,7 @@ def go(config: DictConfig):
             mlflow.run(
                 f"{config['main']['components_repository']}/test_regression_model",
                 "main",
-                env_manager="conda",
+                env_manager="local",
                 parameters={
                     "mlflow_model": "random_forest_export:prod",
                     "test_dataset": "test_data.csv:latest",
