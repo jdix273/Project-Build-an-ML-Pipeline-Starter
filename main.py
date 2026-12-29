@@ -13,7 +13,7 @@ _steps = [
     "data_check",
     "data_split",
     "train_random_forest",
-    # Run test_regression_model explicitly after promoting a model to prod.
+    # Testing is run explicitly after selecting a production model.
 ]
 
 
@@ -105,8 +105,15 @@ def go(config: DictConfig):
             )
 
         if "test_regression_model" in active_steps:
-            # TODO: Complete during model selection and testing.
-            pass
+            mlflow.run(
+                f"{config['main']['components_repository']}/test_regression_model",
+                "main",
+                env_manager="conda",
+                parameters={
+                    "mlflow_model": "random_forest_export:prod",
+                    "test_dataset": "test_data.csv:latest",
+                },
+            )
 
 
 if __name__ == "__main__":
