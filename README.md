@@ -1,181 +1,174 @@
-# Build an ML Pipeline for Short-Term Rental Prices in NYC
-You are working for a property management company renting rooms and properties for short periods of 
-time on various rental platforms. You need to estimate the typical price for a given property based 
-on the price of similar properties. Your company receives new data in bulk every week. The model needs 
-to be retrained with the same cadence, necessitating an end-to-end pipeline that can be reused.
+# NYC Rental Price Pipeline
 
-In this project you will build such a pipeline.
+This project builds a reusable pipeline to estimate nightly rental
+prices in New York City. It downloads data, cleans it, checks its
+quality, splits it, and trains a Random Forest model.
 
-## Table of contents
+## Project Links
 
-- [Preliminary steps](#preliminary-steps)
-  * [Fork the Starter Kit](#fork-the-starter-kit)
-  * [Create environment](#create-environment)
-  * [Get API key for Weights and Biases](#get-api-key-for-weights-and-biases)
-  * [The configuration](#the-configuration)
-  * [Running the entire pipeline or just a selection of steps](#Running-the-entire-pipeline-or-just-a-selection-of-steps)
-  * [Pre-existing components](#pre-existing-components)
+GitHub repository:
+https://github.com/jdix273/Project-Build-an-ML-Pipeline-Starter
 
-## Preliminary steps
+Weights & Biases project:
+https://wandb.ai/jdix273-western-governors-university/nyc_airbnb
 
-### Supported Operating Systems
+Releases:
+https://github.com/jdix273/Project-Build-an-ML-Pipeline-Starter/releases
 
-This project is compatible with the following operating systems:
+## Pipeline Steps
 
-- **Ubuntu 22.04** (Jammy Jellyfish) - both Ubuntu installation and WSL (Windows Subsystem for Linux)
-- **Ubuntu 24.04** - both Ubuntu installation and WSL (Windows Subsystem for Linux)
-- **macOS** - compatible with recent macOS versions
+1. Download the sample and upload it to W&B.
+2. Keep prices between the configured minimum and maximum.
+3. Convert review dates and remove locations outside NYC boundaries.
+4. Run six data quality tests.
+5. Split the data into training/validation and test datasets.
+6. Fit the preprocessing and Random Forest pipeline.
+7. Save the model, validation metrics, and feature importance in W&B.
 
-Please ensure you are using one of the supported OS versions to avoid compatibility issues.
+The held-out model test is run separately after selecting a model
+and assigning its artifact the prod alias.
 
-### Python Requirement
+## Shared Environment Setup
 
-This project requires **Python 3.13**. Please ensure that you have Python 3.13 installed and set as the default version in your environment to avoid any runtime issues.
+The final release was verified using Python 3.10.13 in the Udacity
+workspace. Pipeline steps use one shared Python environment to
+reduce storage use.
 
-### Fork the Starter kit
-Go to [https://github.com/udacity/Project-Build-an-ML-Pipeline-Starter](https://github.com/udacity/Project-Build-an-ML-Pipeline-Starter)
-and click on `Fork` in the upper right corner. This will create a fork in your Github account, i.e., a copy of the
-repository that is under your control. Now clone the repository locally so you can start working on it:
+The original Conda files are retained from the starter, but they
+are not used when running with --env-manager=local.
 
-```
-git clone https://github.com/[your github username]/Project-Build-an-ML-Pipeline-Starter.git
-```
-
-and go into the repository:
-
-```
-cd Project-Build-an-ML-Pipeline-Starter
-```
-Commit and push to the repository often while you make progress towards the solution. Remember 
-to add meaningful commit messages.
-
-### Create environment
-Make sure to have conda installed and ready, then create a new environment using the ``environment.yaml``
-file provided in the root of the repository and activate it:
+From the repository root, install the dependencies:
 
 ```bash
-> conda env create -f environment.yml
-> conda activate nyc_airbnb_dev
+python -m pip install --no-cache-dir \
+  "numpy==2.0.2" \
+  "pandas==2.2.2" \
+  "scikit-learn==1.5.1" \
+  "pytest==8.3.2" \
+  "mlflow==3.3.2" \
+  "wandb==0.24.0" \
+  "hydra-core==1.3.2" \
+  "matplotlib==3.10.6" \
+  "typing_extensions>=4.15" \
+  scipy
 ```
 
-### Get API key for Weights and Biases
-Let's make sure we are logged in to Weights & Biases. Get your API key from W&B by going to 
-[https://wandb.ai/authorize](https://wandb.ai/authorize) and click on the + icon (copy to clipboard), 
-then paste your key into this command:
+Install the project's helper package:
 
 ```bash
-> wandb login [your API key]
+python -m pip install --no-cache-dir --no-deps -e ./components
 ```
 
-You should see a message similar to:
-```
-wandb: Appending key for api.wandb.ai to your netrc file: /home/[your username]/.netrc
-```
-
-
-### The configuration
-As usual, the parameters controlling the pipeline are defined in the ``config.yaml`` file defined in
-the root of the starter kit. We will use Hydra to manage this configuration file. 
-Open this file and get familiar with its content. Remember: this file is only read by the ``main.py`` script 
-(i.e., the pipeline) and its content is
-available with the ``go`` function in ``main.py`` as the ``config`` dictionary. For example,
-the name of the project is contained in the ``project_name`` key under the ``main`` section in
-the configuration file. It can be accessed from the ``go`` function as 
-``config["main"]["project_name"]``.
-
-NOTE: do NOT hardcode any parameter when writing the pipeline. All the parameters should be 
-accessed from the configuration file.
-
-### Running the entire pipeline or just a selection of steps
-In order to run the pipeline when you are developing, you need to be in the root of the starter kit, 
-then you can execute as usual:
+Sign in to W&B:
 
 ```bash
->  mlflow run .
+wandb login
 ```
-This will run the entire pipeline.
 
-When developing it is useful to be able to run one step at the time. Say you want to run only
-the ``download`` step. The `main.py` is written so that the steps are defined at the top of the file, in the 
-``_steps`` list, and can be selected by using the `steps` parameter on the command line:
+Enter your own API key at the prompt. Credentials are not included
+in this repository.
+
+## Running the Pipeline
+
+Run all standard steps:
 
 ```bash
-> mlflow run . -P steps=download
+mlflow run . --env-manager=local
 ```
-If you want to run the ``download`` and the ``basic_cleaning`` steps, you can similarly do:
-```bash
-> mlflow run . -P steps=download,basic_cleaning
-```
-You can override any other parameter in the configuration file using the Hydra syntax, by
-providing it as a ``hydra_options`` parameter. For example, say that we want to set the parameter
-modeling -> random_forest -> n_estimators to 10 and etl->min_price to 50:
+
+Run selected steps:
 
 ```bash
-> mlflow run . \
-  -P steps=download,basic_cleaning \
-  -P hydra_options="modeling.random_forest.n_estimators=10 etl.min_price=50"
+mlflow run . --env-manager=local -P steps=basic_cleaning,data_check
 ```
 
-### Pre-existing components
-In order to simulate a real-world situation, we are providing you with some pre-implemented
-re-usable components. While you have a copy in your fork, you will be using them from the original
-repository by accessing them through their GitHub link, like:
+Configuration values are stored in config.yaml. Hydra overrides
+can change them for a specific run.
 
-```python
-_ = mlflow.run(
-                f"{config['main']['components_repository']}/get_data",
-                "main",
-                version='main',
-                env_manager="conda",
-                parameters={
-                    "sample": config["etl"]["sample"],
-                    "artifact_name": "sample.csv",
-                    "artifact_type": "raw_data",
-                    "artifact_description": "Raw file as downloaded"
-                },
-            )
-```
-where `config['main']['components_repository']` is set to 
-[https://github.com/udacity/Project-Build-an-ML-Pipeline-Starter/tree/main/components](https://github.com/udacity/Project-Build-an-ML-Pipeline-Starter/tree/main/components).
-You can see the parameters that they require by looking into their `MLproject` file:
+## Hyperparameter Search
 
-- `get_data`: downloads the data. [MLproject](https://github.com/udacity/Project-Build-an-ML-Pipeline-Starter/blob/main/components/get_data/MLproject)
-- `train_val_test_split`: segrgate the data (splits the data) [MLproject](https://github.com/udacity/Project-Build-an-ML-Pipeline-Starter/blob/main/components/train_val_test_split/MLproject)
+I compared four combinations of maximum depth and number of trees:
 
-## In case of errors
-
-### Environments
-When you make an error writing your `conda.yml` file, you might end up with an environment for the pipeline or one
-of the components that is corrupted. Most of the time `mlflow` realizes that and creates a new one every time you try
-to fix the problem. However, sometimes this does not happen, especially if the problem was in the `pip` dependencies.
-In that case, you might want to clean up all conda environments created by `mlflow` and try again. In order to do so,
-you can get a list of the environments you are about to remove by executing:
-
-```
-> conda info --envs | grep mlflow | cut -f1 -d" "
+```bash
+mlflow run . --env-manager=local \
+  -P steps=train_random_forest \
+  -P hydra_options="modeling.random_forest.max_depth=10,50 modeling.random_forest.n_estimators=100,200 -m"
 ```
 
-If you are ok with that list, execute this command to clean them up:
+The original model, proud-grass-6, had a lower validation MAE than
+these four runs. Its settings remain the defaults: 100 trees and
+a maximum depth of 15.
 
-**_NOTE_**: this will remove *ALL* the environments with a name starting with `mlflow`. Use at your own risk
+Its artifact, random_forest_export:v0, was assigned the prod alias.
 
+## Results
+
+For the selected model trained on sample 1:
+
+| Evaluation | MAE | R² |
+|---|---:|---:|
+| Validation | 34.1276 | 0.5519 |
+| Held-out test | 33.8477 | 0.5641 |
+
+MAE is measured in dollars per night. The similar validation and
+test results did not show a substantial performance drop on the
+held-out test set.
+
+After the geographic filter was added, the model trained on sample 2
+achieved a validation MAE of 32.4150 and R² of 0.5799. These are
+validation results for a different data sample, not a new held-out
+test result for the original model.
+
+## Data Quality Checks
+
+The six tests check:
+
+- Column names and order.
+- Expected borough names.
+- Geographic boundaries.
+- Borough distribution compared with the reference artifact.
+- A reasonable row count.
+- Prices within the configured range.
+
+The reference alias remains on the original cleaned sample so
+later samples can be compared against it.
+
+## Releases and New Data
+
+Release 1.0.0 failed the geographic-boundary test on sample2.csv.
+The test found one location outside the expected NYC boundaries.
+
+Release 1.0.1 adds a cleaning filter for those boundaries and uses
+the shared environment. The published release completed all six
+data checks, data splitting, and model training on sample 2.
+
+After installing the shared dependencies and helper package, run:
+
+```bash
+mlflow run \
+  https://github.com/jdix273/Project-Build-an-ML-Pipeline-Starter.git \
+  -v 1.0.1 \
+  --env-manager=local \
+  -P hydra_options="etl.sample='sample2.csv'"
 ```
-> for e in $(conda info --envs | grep mlflow | cut -f1 -d" "); do conda uninstall --name $e --all -y;done
-```
 
-This will iterate over all the environments created by `mlflow` and remove them.
+## Artifacts and Lineage
 
-### MLflow & Wandb
+W&B stores the raw sample, cleaned sample, training/validation
+dataset, test dataset, and exported model.
 
-If you see the any error while running the command:
+The model artifact's Lineage tab shows the data and runs that
+produced it. Artifact versions preserve earlier results when
+the latest aliases move to newer datasets.
 
-```
-> mlflow run .
-```
+## Future Improvements
 
-Please, make sure all steps are using **the same** python version and that you have **conda installed**. Additionally, *mlflow* and *wandb* packages are crucial and should have the same version.
+I would explore more text features, compare other regression models,
+and check errors separately by borough and room type. I would also
+make review-date features use a fixed training reference date so
+predictions do not depend on the other records in an inference batch.
 
+## Credits
 
-## License
-
-[License](LICENSE.txt)
+This project uses Udacity's starter repository and provided pipeline
+components. The original license is included in LICENSE.txt.

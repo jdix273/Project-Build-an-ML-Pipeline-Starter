@@ -60,7 +60,7 @@ def get_inference_pipeline(rf_config, max_tfidf_features):
         unknown_value=-1,
     )
 
-    categorical_preprocessor = make_pipeline(
+    non_ordinal_categorical_preproc = make_pipeline(
         SimpleImputer(strategy="most_frequent"),
         OneHotEncoder(
             handle_unknown="ignore",
@@ -119,7 +119,7 @@ def get_inference_pipeline(rf_config, max_tfidf_features):
             ),
             (
                 "non_ordinal_cat",
-                categorical_preprocessor,
+                non_ordinal_categorical_preproc,
                 non_ordinal_categorical,
             ),
             (
